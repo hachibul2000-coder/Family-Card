@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Family Card NID & Birth Certificate Scanner</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #f4f6f9; color: #1f2937; padding: 14px; }
+    .container { max-width: 740px; margin: 0 auto; background: #fff; padding: 18px; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.06); }
+    h1 { font-size: 1.3rem; margin: 0 0 4px; color: #0f172a; }
+    p.sub { margin: 0 0 16px; color: #4b5563; font-size: 0.9rem; }
+    .box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 5px; color: #334155; }
+    input, button { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.95rem; }
+    button { background: #2563eb; color: #fff; font-weight: 600; border: none; cursor: pointer; margin-top: 10px; }
+    button:hover { background: #1d4ed8; }
+    button.secondary { background: #0f766e; }
+    button.secondary:hover { background: #115e59; }
+    button.clear-btn { background: #dc2626; }
+    button.clear-btn:hover { background: #b91c1c; }
+    button.copy-btn { width: auto; padding: 8px 12px; font-size: 0.82rem; margin-top: 0; background: #e2e8f0; color: #0f172a; white-space: nowrap; }
+    button.copy-btn:active { background: #cbd5e1; }
+    button.copied { background: #16a34a !important; color: #fff !important; }
+    .action-row { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 8px; }
+    @media (min-width: 600px) {
+      .grid-2 { grid-template-columns: 1fr 1fr; }
+      .action-row { grid-template-columns: 2fr 1fr; }
+    }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    .field-row { display: flex; gap: 6px; align-items: center; }
+    .preview-img { max-width: 100%; max-height: 250px; border-radius: 8px; margin-top: 10px; display: none; border: 1px solid #cbd5e1; }
+    .status { margin-top: 10px; font-size: 0.88rem; font-weight: 600; color: #2563eb; }
+    .badge { display: inline-block; background: #dbeafe; color: #1e40af; padding: 2px 8px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.84rem; }
+    th, td { border: 1px solid #e2e8f0; padding: 7px; text-align: left; }
+    th { background: #f1f5f9; }
+    .table-wrap { overflow-x: auto; }
+    footer { margin-top: 18px; padding-top: 12px; border-top: 1px solid #e2e8f0; text-align: center; font-size: 0.85rem; font-weight: 600; color: #475569; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>ফ্যামিলি কার্ড তথ্য সংগ্রহ টুল</h1>
+    <p class="sub">NID বা জন্ম সনদের ছবি তুলুন—নাম, পিতা-মাতার নাম (ইংরেজিতে), জন্ম তারিখ <span class="badge">DD/MM/YYYY</span> ও নম্বর অটোমেটিক চলে আসবে।</p>
+
+    <div class="box">
+      <label for="apiKey">Gemini API Key (আপনার ব্রাউজারেই নিরাপদে সেভ থাকবে)</label>
+      <input type="password" id="apiKey" placeholder="AIzaSy..." />
+    </div>
+
+    <div class="box">
+      <label for="docImage">NID অথবা জন্ম সনদের ছবি তুলুন বা গ্যালারি থেকে দিন</label>
+      <input type="file" id="docImage" accept="image/*" capture="environment" />
+      <img id="preview" class="preview-img" alt="Document Preview" />
+      <button id="extractBtn" type="button">ছবি থেকে তথ্য বের করুন</button>
+      <div id="status" class="status"></div>
+    </div>
+
+    <div class="box">
+      <div class="grid grid-2">
+        <div>
+          <label for="fullNameEn">নাম (Name - English)</label>
+          <div class="field-row">
+            <input type="text" id="fullNameEn" placeholder="উদা: Md Hachibul Islam Rakib" onclick="selectOnTap(this)" />
+            <button type="button" class="copy-btn" onclick="copyVal('fullNameEn', this)">কপি</button>
+          </div>
+        </div>
+        <div>
+          <label for="idNumber">NID / Birth Reg. No.</label>
+          <div class="field-row">
+            <input type="text" id="idNumber" placeholder="১০/১৩/১৭ ডিজিট নম্বর" onclick="selectOnTap(this)" />
+            <button type="button" class="copy-btn" onclick="copyVal('idNumber', this)">কপি</button>
+          </div>
+        </div>
+        <div>
+          <label for="fatherNameEn">পিতার নাম (Father's Name - English)</label>
+          <div class="field-row">
+            <input type="text" id="fatherNameEn" onclick="selectOnTap(this)" />
+            <button type="button" class="copy-btn" onclick="copyVal('fatherNameEn', this)">কপি</button>
+          </div>
+        </div>
+        <div>
+          <label for="motherNameEn">মাতার নাম (Mother's Name - English)</label>
+          <div class="field-row">
+            <input type="text" id="motherNameEn" onclick="selectOnTap(this)" />
+            <button type="button" class="copy-btn" onclick="copyVal('motherNameEn', this)">কপি</button>
+          </div>
+        </div>
+        <div>
+          <label for="dob">জন্ম তারিখ (DD/MM/YYYY)</label>
+          <div class="field-row">
+            <input type="text" id="dob" placeholder="DD/MM/YYYY" onclick="selectOnTap(this)" />
+            <button type="button" class="copy-btn" onclick="copyVal('dob', this)">কপি</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button type="button" class="secondary" onclick="addToRecord()">এই তথ্য নিচের তালিকায় যুক্ত করুন</button>
+        <button type="button" class="clear-btn" onclick="clearAllFields()">সব ঘর ক্লিয়ার করুন</button>
+      </div>
+    </div>
+
+    <div class="box">
+      <label>সংগৃহীত তথ্যের তালিকা</label>
+      <div class="table-wrap">
+        <table id="recordsTable">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Name</th>
+              <th>Father (EN)</th>
+              <th>Mother (EN)</th>
+              <th>DOB (DD/MM/YYYY)</th>
+              <th>ID/Birth No.</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <button type="button" onclick="exportCSV()">Excel / CSV ফাইল ডাউনলোড করুন</button>
+    </div>
+
+    <footer>
+      Developed by Md Hachibul Islam Rakib(E61)
+    </footer>
+  </div>
+
+  <script>
+    let base64Image = "";
+    let mimeType = "image/jpeg";
+    const records = [];
+    const fieldIds = ["fullNameEn", "idNumber", "fatherNameEn", "motherNameEn", "dob"];
+
+    const savedKey = localStorage.getItem("fc_gemini_key");
+    if (savedKey) document.getElementById("apiKey").value = savedKey;
+
+    document.getElementById("apiKey").addEventListener("change", (e) => {
+      localStorage.setItem("fc_gemini_key", e.target.value.trim());
+    });
+
+    document.getElementById("docImage").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      mimeType = file.type || "image/jpeg";
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = reader.result;
+        const img = document.getElementById("preview");
+        img.src = result;
+        img.style.display = "block";
+        base64Image = result.split(",")[1];
+        document.getElementById("status").textContent = "ছবি লোড হয়েছে। এবার 'ছবি থেকে তথ্য বের করুন' বাটনে চাপুন।";
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById("extractBtn").addEventListener("click", async () => {
+      const apiKey = document.getElementById("apiKey").value.trim();
+      const statusEl = document.getElementById("status");
+
+      if (!base64Image) {
+        statusEl.textContent = "আগে একটি NID বা জন্ম সনদের ছবি তুলুন বা নির্বাচন করুন।";
+        return;
+      }
+      if (!apiKey) {
+        statusEl.textContent = "উপরের ঘরে আপনার Gemini API Key দিন।";
+        return;
+      }
+
+      statusEl.textContent = "ছবি থেকে তথ্য বের করা হচ্ছে, অনুগ্রহ করে অপেক্ষা করুন...";
+
+      const prompt = `
+        Extract details from this Bangladeshi NID card or Birth Certificate image.
+        Return ONLY valid JSON with these exact keys:
+        {
+          "name_en": "",
+          "father_name_en": "",
+          "mother_name_en": "",
+          "dob": "",
+          "id_number": ""
+        }
+        Rules:
+        1. All three names ("name_en", "father_name_en", "mother_name_en") MUST be in English. If a name is written only in Bengali on the document, transliterate it accurately into standard Bangladeshi English spelling.
+        2. Format "dob" strictly as DD/MM/YYYY (for example: 05/09/1995). Convert month names like "Jan", "Aug" or Bengali numerals into 2-digit numbers.
+        3. "id_number" must contain only English digits (convert Bengali digits like ০১২৩৪৫৬৭৮৯ to 0123456789).
+        4. Leave empty string "" if a field cannot be read.
+      `;
+
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{
+                parts: [
+                  { text: prompt },
+                  { inline_data: { mime_type: mimeType, data: base64Image } }
+                ]
+              }]
+            })
+          }
+        );
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data?.error?.message || "API Error");
+        }
+
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        const cleaned = rawText.replace(/```json|```/g, "").trim();
+        const parsed = JSON.parse(cleaned);
+
+        document.getElementById("fullNameEn").value = parsed.name_en || "";
+        document.getElementById("fatherNameEn").value = parsed.father_name_en || "";
+        document.getElementById("motherNameEn").value = parsed.mother_name_en || "";
+        document.getElementById("dob").value = parsed.dob || "";
+        document.getElementById("idNumber").value = parsed.id_number || "";
+
+        statusEl.textContent = "তথ্য চলে এসেছে! বানান একবার মিলিয়ে নিয়ে কপি করুন।";
+      } catch (err) {
+        console.error(err);
+        statusEl.textContent = "সমস্যা হয়েছে: " + err.message;
+      }
+    });
+
+    function selectOnTap(inputEl) {
+      if (inputEl.value) {
+        inputEl.select();
+      }
+    }
+
+    async function copyVal(id, btn) {
+      const el = document.getElementById(id);
+      if (!el.value) return;
+      el.select();
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(el.value);
+        } else {
+          document.execCommand("copy");
+        }
+      } catch (e) {
+        document.execCommand("copy");
+      }
+      const oldText = btn.textContent;
+      btn.textContent = "কপি হয়েছে ✓";
+      btn.classList.add("copied");
+      setTimeout(() => {
+        btn.textContent = oldText;
+        btn.classList.remove("copied");
+      }, 1200);
+    }
+
+    function clearAllFields() {
+      fieldIds.forEach((id) => {
+        document.getElementById(id).value = "";
+      });
+      const fileInput = document.getElementById("docImage");
+      fileInput.value = "";
+      base64Image = "";
+      const preview = document.getElementById("preview");
+      preview.src = "";
+      preview.style.display = "none";
+      document.getElementById("status").textContent = "সব ঘর ও ছবি ক্লিয়ার করা হয়েছে। নতুন সদস্যের ছবি তুলুন।";
+    }
+
+    function addToRecord() {
+      const row = {
+        name: document.getElementById("fullNameEn").value.trim(),
+        father: document.getElementById("fatherNameEn").value.trim(),
+        mother: document.getElementById("motherNameEn").value.trim(),
+        dob: document.getElementById("dob").value.trim(),
+        idNo: document.getElementById("idNumber").value.trim()
+      };
+      if (!row.name && !row.idNo) return;
+      records.push(row);
+      renderTable();
+    }
+
+    function renderTable() {
+      const tbody = document.querySelector("#recordsTable tbody");
+      tbody.innerHTML = "";
+      records.forEach((r, idx) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${idx + 1}</td>
+          <td>${escapeHtml(r.name)}</td>
+          <td>${escapeHtml(r.father)}</td>
+          <td>${escapeHtml(r.mother)}</td>
+          <td>${escapeHtml(r.dob)}</td>
+          <td>${escapeHtml(r.idNo)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+
+    function exportCSV() {
+      if (!records.length) return;
+      const headers = ["Serial", "Name", "Father Name (EN)", "Mother Name (EN)", "DOB (DD/MM/YYYY)", "ID/Birth No"];
+      const lines = [headers.join(",")];
+      records.forEach((r, i) => {
+        const vals = [i + 1, r.name, r.father, r.mother, r.dob, r.idNo].map(v => `"${String(v).replace(/"/g, '""')}"`);
+        lines.push(vals.join(","));
+      });
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "family-card-records.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>
